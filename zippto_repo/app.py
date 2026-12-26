@@ -1,3 +1,4 @@
+import os; os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import json, pandas as pd, plotly.express as px, plotly.graph_objects as go, streamlit as st
 st.set_page_config(page_title='Zippto Night Owl', layout='wide')
 csv = lambda n: pd.read_csv(f'data/{n}.csv')
