@@ -1,0 +1,7 @@
+issue,rows_affected,fix,rows_before,rows_after
+"City written 13 ways (Bombay, BLR, trailing spaces...)",102359,"Trim, lower-case, map to 4 cities",340249,340249
+UTC timestamps (legacy_pos) mixed with IST (app),102224,Add 5h30m to the Z-suffixed rows,340249,340249
+Duplicate rows (same order_id and status),3702,"Keep one row, after time and city are fixed",340249,336547
+"Test orders (customer C_TEST_QA, GMV 1)",900,Drop,336547,335647
+Cancelled orders,8661,Exclude from delivered base,335647,326986
+"Refunds stored as separate negative rows, stamped 6h after the order",10005,Join to original order; use the original order time,326986,316981

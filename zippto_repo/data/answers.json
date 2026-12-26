@@ -1,0 +1,170 @@
+[
+ {
+  "q": "Q1",
+  "title": "Delivered orders after cleaning (16 weeks)",
+  "answer": [
+   {
+    "delivered_orders": 316981
+   }
+  ],
+  "sql": "SELECT count(*) AS delivered_orders FROM orders_clean;"
+ },
+ {
+  "q": "Q2",
+  "title": "Net GMV (GMV - refunds) by city since launch, ranked",
+  "answer": [
+   {
+    "city": "Bengaluru",
+    "net_gmv": 32123771.74
+   },
+   {
+    "city": "Mumbai",
+    "net_gmv": 29164027.49
+   },
+   {
+    "city": "Gurugram",
+    "net_gmv": 17017372.66
+   },
+   {
+    "city": "Hyderabad",
+    "net_gmv": 16815852.52
+   }
+  ],
+  "sql": "SELECT city, round(sum(gmv - refund), 2) AS net_gmv FROM orders_clean WHERE since_launch GROUP BY city ORDER BY net_gmv DESC;"
+ },
+ {
+  "q": "Q3",
+  "title": "Night share of orders since launch (%)",
+  "answer": [
+   {
+    "night_share_pct": 16.89
+   }
+  ],
+  "sql": "SELECT round(100.0 * avg(night::INT), 2) AS night_share_pct FROM orders_clean WHERE since_launch;"
+ },
+ {
+  "q": "Q4",
+  "title": "AOV (GMV), night vs day, since launch",
+  "answer": [
+   {
+    "period": "night",
+    "aov": 475.08
+   },
+   {
+    "period": "day",
+    "aov": 575.3
+   }
+  ],
+  "sql": "SELECT CASE WHEN night THEN 'night' ELSE 'day' END AS period, round(avg(gmv), 2) AS aov FROM orders_clean WHERE since_launch GROUP BY 1 ORDER BY 1 DESC;"
+ },
+ {
+  "q": "Q5",
+  "title": "On-time %, night vs day, since launch",
+  "answer": [
+   {
+    "period": "night",
+    "on_time_pct": 80.31
+   },
+   {
+    "period": "day",
+    "on_time_pct": 66.58
+   }
+  ],
+  "sql": "SELECT CASE WHEN night THEN 'night' ELSE 'day' END AS period, round(100.0 * avg(on_time::INT), 2) AS on_time_pct FROM orders_clean WHERE since_launch GROUP BY 1 ORDER BY 1 DESC;"
+ },
+ {
+  "q": "Q6",
+  "title": "Contribution margin per order, night vs day, since launch (empty store-nights included)",
+  "answer": [
+   {
+    "period": "night",
+    "cm_per_order": -21.52
+   },
+   {
+    "period": "day",
+    "cm_per_order": 97.17
+   }
+  ],
+  "sql": "SELECT period, round((m - empty_cost) / n, 2) AS cm_per_order FROM (\n  SELECT CASE WHEN night THEN 'night' ELSE 'day' END AS period, sum(margin) AS m, count(*) AS n,\n         CASE WHEN bool_and(night) THEN (SELECT 2300.0 * count(*) FROM store_night WHERE n = 0) ELSE 0 END AS empty_cost\n  FROM orders_clean WHERE since_launch GROUP BY 1) ORDER BY 1 DESC;"
+ },
+ {
+  "q": "Q7",
+  "title": "City with the most negative margin per night order",
+  "answer": [
+   {
+    "city": "Hyderabad",
+    "night_cm_per_order": -52.14
+   },
+   {
+    "city": "Gurugram",
+    "night_cm_per_order": -50.65
+   },
+   {
+    "city": "Mumbai",
+    "night_cm_per_order": -9.41
+   },
+   {
+    "city": "Bengaluru",
+    "night_cm_per_order": -1.77
+   }
+  ],
+  "sql": "WITH o AS (SELECT city, sum(margin) AS m, count(*) AS n FROM orders_clean WHERE since_launch AND night GROUP BY city),\n     z AS (SELECT city, 2300.0 * count(*) FILTER (WHERE n = 0) AS empty_cost FROM store_night GROUP BY city)\nSELECT city, round((m - empty_cost) / n, 2) AS night_cm_per_order FROM o JOIN z USING (city) ORDER BY 2;"
+ },
+ {
+  "q": "Q8",
+  "title": "Night repeat rate (% of night customers with 2+ night orders)",
+  "answer": [
+   {
+    "night_repeat_pct": 85.72
+   }
+  ],
+  "sql": "SELECT round(100.0 * avg((n >= 2)::INT), 2) AS night_repeat_pct FROM (SELECT customer_id, count(*) AS n FROM orders_clean WHERE since_launch AND night GROUP BY customer_id);"
+ },
+ {
+  "q": "Q9",
+  "title": "Refund rate (% of GMV), night vs day, since launch",
+  "answer": [
+   {
+    "period": "night",
+    "refund_rate_pct": 2.719
+   },
+   {
+    "period": "day",
+    "refund_rate_pct": 1.81
+   }
+  ],
+  "sql": "SELECT CASE WHEN night THEN 'night' ELSE 'day' END AS period, round(100.0 * sum(refund) / sum(gmv), 3) AS refund_rate_pct FROM orders_clean WHERE since_launch GROUP BY 1 ORDER BY 1 DESC;"
+ },
+ {
+  "q": "Q10",
+  "title": "Duplicate order rows removed",
+  "answer": [
+   {
+    "duplicates_removed": 3702
+   }
+  ],
+  "sql": "SELECT (SELECT count(*) FROM std) - (SELECT count(*) FROM dedup) AS duplicates_removed;"
+ },
+ {
+  "q": "Q11",
+  "title": "Raw rows with UTC timestamps",
+  "answer": [
+   {
+    "utc_rows": 102224
+   }
+  ],
+  "sql": "SELECT count(*) AS utc_rows FROM raw WHERE created_at LIKE '%Z';"
+ },
+ {
+  "q": "Q12",
+  "title": "Experiment, night orders per assigned user since launch, and % lift",
+  "answer": [
+   {
+    "free_delivery": 0.7467,
+    "control": 0.6501,
+    "lift_pct": 14.85
+   }
+  ],
+  "sql": "WITH a AS (SELECT experiment_group AS grp, count(*) AS users FROM experiment GROUP BY 1),\n     n AS (SELECT grp, count(*) AS orders FROM orders_clean WHERE since_launch AND night GROUP BY 1),\n     x AS (SELECT grp, orders * 1.0 / users AS per_user FROM a JOIN n USING (grp))\nSELECT round(max(per_user) FILTER (WHERE grp='free_delivery'), 4) AS free_delivery,\n       round(max(per_user) FILTER (WHERE grp='control'), 4) AS control,\n       round(100 * (max(per_user) FILTER (WHERE grp='free_delivery') / max(per_user) FILTER (WHERE grp='control') - 1), 2) AS lift_pct\nFROM x;"
+ }
+]
